@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name              Sort YouTube Playlist by Duration
 // @namespace         https://github.com/L0garithmic/ytsort/
-// @version           5.3.0
+// @version           5.3.1
 // @description       Sort any playlist you own by video length (shortest or longest first) in seconds, via YouTube's own reorder API with a drag-and-drop fallback.
 // @author            LunarWerx
 // @license           GPL-2.0-only
@@ -23,7 +23,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '5.3.0';
+  const VERSION = '5.3.1';
 
   // Page-context handle. The InnerTube engine needs YouTube's OWN globals (ytcfg / ytInitialData),
   // which exist only on the real page window. The bookmarklet evals straight into the page, and
@@ -303,13 +303,13 @@
   // ======================================================================== adapters
   // All DOM knowledge lives here. entry: { el, handle, id, title, durSec }
   const readReportedCount = () => {
-    // current camelCase view-model rows, then legacy selectors
+    // current camelCase view-model rows (including split number + "videos" spans), then legacy selectors
     const texts = [];
-    for (const el of document.querySelectorAll('.ytContentMetadataViewModelMetadataRow span')) texts.push(el.textContent);
-    for (const el of document.querySelectorAll('ytd-playlist-byline-renderer .metadata-stats span, .metadata-stats span.yt-formatted-string')) texts.push(el.textContent);
+    for (const el of document.querySelectorAll('.ytContentMetadataViewModelMetadataRow, .ytContentMetadataViewModelMetadataRow span')) texts.push(el.textContent);
+    for (const el of document.querySelectorAll('ytd-playlist-byline-renderer .metadata-stats yt-formatted-string, ytd-playlist-byline-renderer .metadata-stats span, .metadata-stats, .metadata-stats span.yt-formatted-string')) texts.push(el.textContent);
     for (const t of texts) {
       // locale-tolerant: grouping may be "," "." NBSP or thin space ("1.234 Videos", "1 234 vidéos")
-      const m = (t || '').match(/(\d[\d.,\s  ]*)\s*videos?/i);
+      const m = (t || '').replace(/\s+/g, ' ').match(/(\d[\d.,\s  ]*)\s*videos?/i);
       if (m) {
         const n = parseInt(m[1].replace(/\D/g, ''), 10);
         if (Number.isFinite(n)) return n;
@@ -342,7 +342,7 @@
         const handle = el.querySelector('yt-icon#reorder');
         const anchor = el.querySelector('a#thumbnail');
         const idm = anchor && anchor.href ? anchor.href.match(/[?&]v=([A-Za-z0-9_-]+)/) : null;
-        const durEl = anchor && anchor.querySelector('#text');
+        const durEl = (anchor && (anchor.querySelector('#text') || anchor.querySelector('badge-shape'))) || el.querySelector('badge-shape');
         const titleEl = el.querySelector('#video-title');
         const data = el.data || el.__data || null; // Polymer element data carries setVideoId (playlist-item id)
         out.push({
@@ -431,7 +431,10 @@
       return !!(d && d.INNERTUBE_CONTEXT);
     },
     async sapisidHash() {
-      const get = (n) => (document.cookie.split('; ').find((c) => c.startsWith(n + '=')) || '').split('=')[1];
+      const get = (n) => {
+        const c = document.cookie.split(';').map((s) => s.trim()).find((s) => s.startsWith(n + '='));
+        return c ? c.slice(n.length + 1) : '';
+      };
       const sapisid = get('SAPISID') || get('__Secure-3PAPISID') || get('__Secure-1PAPISID');
       if (!sapisid) return null;
       const t = Math.floor(Date.now() / 1000);
@@ -440,9 +443,16 @@
       const hex = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
       return `SAPISIDHASH ${t}_${hex}`;
     },
+    authHeaders(auth) {
+      const d = (pageWin.ytcfg && pageWin.ytcfg.data_) || {};
+      const h = { 'Content-Type': 'application/json', 'Authorization': auth, 'X-Origin': 'https://www.youtube.com' };
+      if (d.SESSION_INDEX !== undefined && d.SESSION_INDEX !== null) h['X-Goog-AuthUser'] = String(d.SESSION_INDEX);
+      if (d.DELEGATED_SESSION_ID) h['X-Goog-PageId'] = String(d.DELEGATED_SESSION_ID);
+      return h;
+    },
     extractInitialData(html) {
       const m = html.match(/ytInitialData\s*=\s*(\{.*?\});<\/script>/s) || html.match(/ytInitialData"?\]?\s*=\s*(\{.*?\});/s);
-      try { return m ? JSON.parse(m[1]) : (pageWin.ytInitialData || null); } catch { return null; }
+      try { return m ? JSON.parse(m[1]) : null; } catch { return null; }
     },
     // token nesting varies (continuationEndpoint.continuationCommand.token OR
     // ...commandExecutorCommand.commands[N].continuationCommand.token) - deep-search the subtree
@@ -496,22 +506,27 @@
     // Read the FULL item list (id, setVideoId, title, durSec) - initial page data then every
     // continuation page. This is the authoritative, fully-loaded list with no DOM scrolling.
     async fetchServerItems(listId) {
-      const res = await fetch(`https://www.youtube.com/playlist?list=${listId}`, { credentials: 'include' });
+      const d = pageWin.ytcfg.data_;
+      const authUser = d.SESSION_INDEX !== undefined && d.SESSION_INDEX !== null && String(d.SESSION_INDEX) !== '0'
+        ? `&authuser=${encodeURIComponent(String(d.SESSION_INDEX))}` : '';
+      const res = await fetch(`https://www.youtube.com/playlist?list=${encodeURIComponent(listId)}${authUser}`, { credentials: 'include' });
+      if (!res.ok) return null;
       const data = this.extractInitialData(await res.text());
       if (!data) return null;
       const items = [];
       let token = this.harvest(data, items);
-      const context = pageWin.ytcfg.data_.INNERTUBE_CONTEXT;
-      const key = pageWin.ytcfg.data_.INNERTUBE_API_KEY;
+      const context = d.INNERTUBE_CONTEXT;
+      const key = d.INNERTUBE_API_KEY;
       let guard = 0, truncated = false;
       while (token && guard < 80) {
         guard++;
         const auth = await this.sapisidHash();
+        if (!auth) { truncated = true; break; }
         let cjson = null;
         try {
           const cres = await fetch('https://www.youtube.com/youtubei/v1/browse' + (key ? `?key=${key}` : '?prettyPrint=false'), {
             method: 'POST', credentials: 'include',
-            headers: { 'Content-Type': 'application/json', 'Authorization': auth, 'X-Origin': 'https://www.youtube.com' },
+            headers: this.authHeaders(auth),
             body: JSON.stringify({ context, continuation: token }),
           });
           if (!cres.ok) { truncated = true; break; } // a failed continuation = incomplete list
@@ -537,12 +552,12 @@
       try {
         res = await fetch('https://www.youtube.com/youtubei/v1/browse/edit_playlist?prettyPrint=false', {
           method: 'POST', credentials: 'include',
-          headers: { 'Content-Type': 'application/json', 'Authorization': auth, 'X-Origin': 'https://www.youtube.com' },
+          headers: this.authHeaders(auth),
           body: JSON.stringify({ context, playlistId: listId, actions }),
         });
       } catch (e) { return { ok: false, error: 'network: ' + (e && e.message ? e.message : e) }; }
       let j = null; try { j = await res.json(); } catch { /* non-json */ }
-      const succeeded = res.ok && (!j || !j.status || j.status === 'STATUS_SUCCEEDED');
+      const succeeded = res.ok && (!j || (!j.error && (!j.status || j.status === 'STATUS_SUCCEEDED')));
       return { ok: succeeded, ms: Date.now() - t0, httpStatus: res.status, apiStatus: j && j.status, error: !succeeded ? (j && j.error && (j.error.message || j.error)) || ('http ' + res.status) : null };
     },
   };
@@ -755,7 +770,7 @@
         if (j >= target.length) break; // fully ordered
 
         const wantId = target[j].id;
-        const srcIdx = entries.findIndex((e) => e.id === wantId);
+        const srcIdx = entries.findIndex((e, idx) => idx >= j && e.id === wantId);
         if (srcIdx === -1 || !entries[srcIdx].handle || !entries[j].handle) {
           return this.fail(`❌ Sort failed: lost track of video "${target[j].title}" (or its drag handle) while sorting. ${this.moves} moves were applied.`);
         }
@@ -823,6 +838,9 @@
     // or null if the API route isn't viable for this playlist (caller falls back to drag).
     async executeApi() {
       const { s } = this;
+      if (this.adapter.manualSortActive() === false) {
+        return this.fail('Cannot sort: the playlist "Sort by" is not set to Manual. Switch it to Manual and try again. Nothing was changed.');
+      }
       const context = pageWin.ytcfg.data_.INNERTUBE_CONTEXT;
       log('⚡ Reading playlist…');
       let items;
@@ -830,6 +848,10 @@
       catch (e) { log('⚠️ API read failed (' + (e && e.message ? e.message : e) + ').'); return null; }
       if (!items || items.length === 0) { log('⚠️ API returned no items.'); return null; }
       if (items.some((it) => !it.setVideoId)) { log(`⚠️ ${items.filter((it) => !it.setVideoId).length}/${items.length} items lack a setVideoId - API cannot address them.`); return null; }
+      if (new Set(items.map((it) => it.setVideoId)).size !== items.length) {
+        log('⚠️ Duplicate setVideoId detected in API response - falling back to drag engine.');
+        return null;
+      }
       // A truncated harvest is NOT the authoritative full list - never sort against it (it would
       // reposition the never-read tail). Fall back to the DOM-verified drag engine instead.
       if (items.truncated) { log(`⚠️ API read was cut short (${items.length} of an unknown total) - not sorting a partial list.`); return null; }
@@ -845,7 +867,7 @@
       // server itself reports fully sorted. This absorbs phantom ACKs and any server-side drift -
       // each pass only needs to fix whatever the previous pass didn't actually land.
       const MAX_PASSES = 5;
-      let lastBad = Infinity;
+      const initialCount = items.length;
       let bad = misplacedCount(items, planOrder(items, s));
       for (let pass = 1; pass <= MAX_PASSES && bad > 0; pass++) {
         const target = planOrder(items, s);
@@ -858,10 +880,16 @@
         try { items = await YtApi.fetchServerItems(this.listId); }
         catch (e) { items = null; }
         if (!items || !items.length) {
-          log(`✅ Sort complete! ${this.moves} API moves applied (could not re-read the server to double-check - reload to confirm).`);
-          setStatus(`Done (API) - ${this.moves} moves`);
-          this.maybeReload();
-          return { ok: true, moves: this.moves, engine: 'api', unverified: true };
+          this.fail(`❌ Sort unverified: ${this.moves} API moves were applied, but the server could not be re-read to confirm. Reload the page to check the playlist before sorting again.`);
+          return { ok: false, moves: this.moves, engine: 'api', unverified: true };
+        }
+        if (items.truncated) {
+          this.fail(`❌ Sort unverified: ${this.moves} API moves were applied, but the verification read was cut short (${items.length} of ${initialCount} videos returned). Reload the page to check the playlist before sorting again.`);
+          return { ok: false, moves: this.moves, engine: 'api', unverified: true };
+        }
+        if (items.length < initialCount) {
+          this.fail(`❌ Sort stopped for safety: server returned ${items.length} videos after pass ${pass} vs ${initialCount} before. This can be transient YouTube cache lag or concurrent edits — reload the page to verify your playlist before sorting again.`);
+          return { ok: false, moves: this.moves, engine: 'api', unverified: true };
         }
         const prevBad = bad;
         bad = misplacedCount(items, planOrder(items, s));
@@ -869,7 +897,6 @@
         if (bad >= prevBad) { // not converging - stop rather than spin
           return this.fail(`❌ Sort failed: the server keeps reverting moves (${bad} of ${items.length} still out of place after pass ${pass}). ${this.moves} moves applied; YouTube may be throttling - try again shortly.`);
         }
-        lastBad = bad;
       }
 
       // ONLY report success if the server-verified misplaced count is actually 0. Exhausting
@@ -967,7 +994,7 @@
         if (this.stopRequested) return false;
         // re-resolve elements fresh each attempt (re-renders stale old references)
         const cur = this.adapter.collect();
-        const src = cur.find((e) => e.id === wantId);
+        const src = cur.find((e, idx) => idx >= targetIdx && e.id === wantId) || cur.find((e) => e.id === wantId);
         const dst = cur[targetIdx];
         if (!src || !dst || !src.handle || !dst.handle) return false;
         if (cur[targetIdx].id === wantId) return true; // already landed (late apply)
