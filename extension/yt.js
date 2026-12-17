@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name              Sort YouTube Playlist by Duration
 // @namespace         https://github.com/L0garithmic/ytsort/
-// @version           5.3.1
+// @version           5.3.2
 // @description       Sort any playlist you own by video length (shortest or longest first) in seconds, via YouTube's own reorder API with a drag-and-drop fallback.
 // @author            LunarWerx
 // @license           GPL-2.0-only
@@ -23,7 +23,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '5.3.1';
+  const VERSION = '5.3.2';
 
   // Page-context handle. The InnerTube engine needs YouTube's OWN globals (ytcfg / ytInitialData),
   // which exist only on the real page window. The bookmarklet evals straight into the page, and
@@ -270,7 +270,9 @@
       const lines = JSON.parse(sessionStorage.getItem(LOG_KEY) || '[]');
       if (!Array.isArray(lines) || !lines.length) return;
       for (const line of lines.slice(-MAX_LOG)) logEntries.push({ line });
-      logEntries.push({ line: '──────── above: earlier in this tab, kept across the page refresh ────────' });
+      if (!logEntries[logEntries.length - 1].line.startsWith('────────')) {
+        logEntries.push({ line: '──────── above: earlier in this tab, kept across the page refresh ────────' });
+      }
     } catch { /* ignore a corrupt entry */ }
   };
   // Flush synchronously on the way out so an auto-refresh can't beat the debounce.
@@ -628,7 +630,7 @@
     // order - refresh so the user sees the result. Guarded to real youtube.com so the test harness
     // (127.0.0.1) never reloads (which would reset the emulator).
     maybeReload() {
-      if (this.s.reloadAfterSort && /(^|\.)youtube\.com$/i.test(location.hostname)) {
+      if (this.moves > 0 && this.s.reloadAfterSort && /(^|\.)youtube\.com$/i.test(location.hostname)) {
         log('🔄 Refreshing the page to show the sorted order…');
         setTimeout(() => { try { location.reload(); } catch { /* ignore */ } }, 1500);
       }
@@ -874,7 +876,16 @@
         if (pass > 1) log(`🔁 Pass ${pass}: ${bad} still out of place - correcting…`);
 
         const passResult = await this.apiPass(items, target, context);
-        if (passResult) return passResult; // stop/cancel/fail terminal from within the pass
+        if (passResult) {
+          if (passResult.precondition) {
+            if (this.moves === 0) {
+              log(`⚠️ YouTube rejected API reorder (${passResult.error || 'Precondition check failed'}) - falling back to drag engine.`);
+              return null;
+            }
+            return this.fail(`❌ Sort failed: YouTube rejected a reorder (${passResult.error || 'Precondition check failed'}) after ${this.moves} moves. Reload the page and ensure "Sort by" is set to Manual before trying again.`);
+          }
+          return passResult; // stop/cancel/fail terminal from within the pass
+        }
 
         // re-read server truth for the next pass / final check
         try { items = await YtApi.fetchServerItems(this.listId); }
@@ -930,14 +941,19 @@
       return actions;
     }
 
+    isPrecondition(res) {
+      return !!(res && (res.httpStatus === 400 || /precondition/i.test(res.error || '') || res.apiStatus === 'FAILED_PRECONDITION'));
+    }
+
     // Send one batch, retrying up to 3 times. Returns { ok: true, res } on success, or a
-    // terminal result object (cancelledApi()/fail()) to bubble straight out of apiPass.
+    // terminal result object (cancelledApi()/fail()) or { ok: false, precondition: true, res }.
     async sendBatchWithRetry(context, chunk) {
       let res, ok = false;
       for (let attempt = 1; attempt <= 3 && !ok; attempt++) {
         if (this.stopRequested) return this.cancelledApi();
         res = await YtApi.sendActions(this.listId, context, chunk);
         ok = res.ok;
+        if (!ok && this.isPrecondition(res)) return { ok: false, precondition: true, res };
         if (!ok) { log(`⚠️ API batch attempt ${attempt}/3 failed (${res.error}) - retrying…`); await this.waitAbortable(Math.max(400, this.pacing)); }
       }
       if (!ok) return this.fail(`❌ Sort failed: an API batch of ${chunk.length} moves failed after 3 attempts (${res && res.error}). ${this.moves} moves applied; run Sort again to finish.`);
@@ -964,7 +980,28 @@
         }
 
         const batchResult = await this.sendBatchWithRetry(context, chunk);
-        if (!batchResult.ok) return batchResult;
+        if (!batchResult.ok) {
+          if (batchResult.precondition) {
+            if (chunk.length === 1) return { ok: false, precondition: true, error: batchResult.res && batchResult.res.error };
+            log(`⚠️ API rejected a batch of ${chunk.length} moves (${batchResult.res && batchResult.res.error}) - retrying one move at a time…`);
+            for (const single of chunk) {
+              if (this.stopRequested) return this.cancelledApi();
+              const sr = await YtApi.sendActions(this.listId, context, [single]);
+              if (!sr.ok) {
+                if (this.isPrecondition(sr)) return { ok: false, precondition: true, error: sr.error };
+                return this.fail(`❌ Sort failed: API move failed (${sr.error}). ${this.moves} moves applied; run Sort again to finish.`);
+              }
+              this.moves++;
+              passMoves++;
+              setStatus(`Sorting (API)… ${passMoves}/${actions.length}`);
+              await this.waitAbortable(100);
+            }
+            log(`⚡ ${passMoves}/${actions.length} this pass (${this.moves} total, single-move fallback)`);
+            await this.waitAbortable(s.apiPacingMs);
+            continue;
+          }
+          return batchResult;
+        }
 
         this.moves += chunk.length;
         passMoves += chunk.length;
@@ -1186,7 +1223,7 @@
       --s-btn:rgba(0,0,0,.05); --s-btn-hover:rgba(0,0,0,.1); --s-link:#065fd4;
       --s-log-bg:#f8f8f8; --s-log-text:#0f0f0f; --s-scheme:light;
     }
-    .sort-playlist-wrapper { margin-top: 12px; font-family: Roboto, Arial, sans-serif; }
+    .sort-playlist-wrapper { margin-top: 12px; font-family: Roboto, Arial, sans-serif; position: relative; z-index: 2; width: 100%; box-sizing: border-box; }
     .sort-playlist-details { border: 1px solid var(--s-border); border-radius: 12px; background: var(--s-surface); color: var(--s-text); overflow: hidden; }
     .sort-playlist-summary { list-style: none; padding: 10px 16px; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; user-select: none; font-size: 14px; color: var(--s-text); }
     .sort-playlist-summary::-webkit-details-marker { display: none; }
@@ -1293,8 +1330,9 @@
     }
     // OLD arch fallbacks (owner/editable view) - also require visibility
     const oldCandidates = [
+      document.querySelector('ytd-playlist-header-renderer .immersive-header-content'),
+      document.querySelector('ytd-playlist-header-renderer .metadata-wrapper'),
       document.querySelector('ytd-playlist-header-renderer #actions'),
-      document.querySelector('ytd-playlist-header-renderer #container'),
       document.querySelector('ytd-playlist-header-renderer'),
       document.querySelector('ytd-playlist-sidebar-primary-info-renderer #menu'),
     ];
