@@ -9,7 +9,7 @@
 [![Version](https://img.shields.io/badge/version-5.3.2-e03a24)](https://github.com/LunarWerxs/YTSort/releases/latest)
 [![Chrome Web Store](https://img.shields.io/badge/install-Chrome%20Web%20Store-4285F4)](https://chromewebstore.google.com/detail/sort-youtube-playlist-by/aibpphcngilopehffbmfjmiakmhfpgec)
 [![Greasy Fork](https://img.shields.io/badge/install-Greasy%20Fork-670000)](https://greasyfork.org/en/scripts/552228)
-[![Bookmarklet](https://img.shields.io/badge/install-Bookmarklet-f59e0b)](https://ytsort.github.io/)
+[![Website](https://img.shields.io/badge/website-ytsort.lunarwerx.com-f59e0b)](https://ytsort.lunarwerx.com/)
 [![License](https://img.shields.io/badge/license-GPL--2.0-blue)](LICENSE)
 [![Made by LunarWerx](https://img.shields.io/badge/made%20by-LunarWerx-7aa2ff)](https://lunarwerx.com)
 [![Discord](https://img.shields.io/badge/Discord-join_the_community-5865F2?logo=discord&logoColor=white)](https://discord.gg/PsWpeNUzhk)
@@ -59,7 +59,7 @@ prove it actually worked.
 ### Option 1 - Bookmarklet (no install)
 
 The lightest option: a bookmark that loads the latest version on the fly, so you never update
-anything. Go to **[ytsort.github.io](https://ytsort.github.io/)**, drag the **Sort Playlist**
+anything. Go to **[ytsort.lunarwerx.com](https://ytsort.lunarwerx.com/)**, drag the **Sort Playlist**
 button to your bookmarks bar, then click it on any playlist you own.
 
 ### Option 2 - Userscript (recommended)
