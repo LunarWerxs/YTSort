@@ -1,50 +1,22 @@
-<div align="center">
+<a href="https://ytsort.lunarwerx.com/"><img src="https://raw.githubusercontent.com/LunarWerxs/YTSort/main/assets/readme.webp" alt="YTSort: sort any YouTube playlist by length" width="100%"></a>
 
-<img src="https://raw.githubusercontent.com/LunarWerxs/YTSort/main/extension/icons/icon128.png" width="96" height="96" alt="Sort YouTube Playlist by Duration">
+# YTSort
 
-# Sort YouTube Playlist by Duration
+A Chrome extension and userscript that sorts any YouTube playlist you own by video length, shortest or longest first, in seconds.
 
-**Reorder any playlist you own by video length - shortest or longest first - in seconds.**
+**[Chrome Web Store](https://chromewebstore.google.com/detail/sort-youtube-playlist-by/aibpphcngilopehffbmfjmiakmhfpgec)** · **[Greasy Fork](https://greasyfork.org/en/scripts/552228)** · [Website](https://ytsort.lunarwerx.com/) · [FAQ](#-faq)
 
-[![Version](https://img.shields.io/badge/version-5.3.2-e03a24)](https://github.com/LunarWerxs/YTSort/releases/latest)
-[![Chrome Web Store](https://img.shields.io/badge/install-Chrome%20Web%20Store-4285F4)](https://chromewebstore.google.com/detail/sort-youtube-playlist-by/aibpphcngilopehffbmfjmiakmhfpgec)
-[![Greasy Fork](https://img.shields.io/badge/install-Greasy%20Fork-670000)](https://greasyfork.org/en/scripts/552228)
-[![Website](https://img.shields.io/badge/website-ytsort.lunarwerx.com-f59e0b)](https://ytsort.lunarwerx.com/)
-[![License](https://img.shields.io/badge/license-GPL--2.0-blue)](LICENSE)
-[![Made by LunarWerx](https://img.shields.io/badge/made%20by-LunarWerx-7aa2ff)](https://lunarwerx.com)
-[![Discord](https://img.shields.io/badge/Discord-join_the_community-5865F2?logo=discord&logoColor=white)](https://discord.gg/PsWpeNUzhk)
+[![Release](https://img.shields.io/github/v/release/LunarWerxs/YTSort?sort=semver&color=2e7df6)](https://github.com/LunarWerxs/YTSort/releases) [![Stars](https://img.shields.io/github/stars/LunarWerxs/YTSort?color=f6b02e)](https://github.com/LunarWerxs/YTSort/stargazers) [![Discord](https://img.shields.io/badge/Discord-join_the_community-5865F2?logo=discord&logoColor=white)](https://discord.gg/PsWpeNUzhk)
 
-<img src="https://raw.githubusercontent.com/LunarWerxs/YTSort/main/assets/marquee.jpg" width="820" alt="Sort YouTube Playlist by Duration">
+## TL;DR
 
-</div>
-
----
-
-YTSort is a browser userscript and Chrome extension that reorders any YouTube playlist you own by
-video duration, shortest or longest first, using YouTube's own playlist reorder API. It replaces
-manual drag-and-drop, sorts a full playlist in seconds, and then re-reads the order from YouTube's
-servers to confirm the sort actually applied.
-
-YouTube lets you reorder a playlist by hand, one drag at a time - miserable on anything longer than
-a few videos. **YTSort adds a small panel to your playlist page that sorts the whole thing by
-duration for you, in seconds.**
-
-It's a ground-up rebuild (v5) of the original script, engineered to be *fast* and *honest*: it
-reorders through YouTube's own playlist API and then re-reads the result from YouTube's servers to
-prove it actually worked.
-
-## ✨ Features
-
-- ⚡ **Fast.** Sorts through YouTube's own reorder API - a 300-video playlist finishes in seconds, not minutes.
-- ✅ **Verified.** Re-reads the final order from YouTube's servers and only says "done" when it's actually sorted. It never silently half-finishes.
-- 🔀 **Shortest-first or longest-first**, with an alphabetical tiebreaker for equal-length videos.
-- 📃 **Whole playlist**, not just the videos currently loaded on screen.
-- 🔍 **Dry Run** - preview the exact before/after order, then apply with one click.
-- 🎯 **Duration filters** - only sort videos within a length range (the rest move to the end).
-- 📊 **Stats** - total duration, average, shortest, and longest at a glance.
-- 📥 **CSV export** - position, title, duration, and URL for the whole playlist.
-- 🌗 **Native light & dark theme** - matches YouTube automatically.
-- 🛟 **Drag-and-drop fallback** - used automatically if the fast path is ever unavailable.
+- **Fast.** A 300-video playlist takes seconds.
+- **The whole playlist**, not only the videos on screen.
+- **It checks its work.** It reads the order back from YouTube before it says done.
+- **Preview first.** A dry run shows the new order before anything moves.
+- **Sort only some.** Set a shortest and longest length, and the rest go to the end.
+- **Totals and a CSV.** See the full running time, or export the list.
+- **Looks like YouTube**, light or dark.
 
 ## 📸 Screenshots
 
@@ -93,12 +65,17 @@ Prefer to load it yourself? Download `ytsort2-chrome-extension-v5.3.2.zip` from 
 
 ## 🔧 How it works
 
+<details>
+<summary>What it asks YouTube to do</summary>
+
 YTSort reads your full playlist (following YouTube's pagination), computes the target order, and
 sends batched reorder requests to YouTube's own `edit_playlist` endpoint using your existing
 session - no dragging, no scrolling, no fighting lazy-loading. After the moves, it fetches the
 playlist back from the server and compares it to the plan; if anything didn't stick, it re-applies
 just the stragglers, then reports the verified result. If the API path is ever unavailable it
 falls back to a carefully verified drag-and-drop engine.
+
+</details>
 
 ## 🔒 Privacy
 
@@ -109,6 +86,9 @@ playlists, using *your* login. Full policy: [PRIVACY.md](PRIVACY.md).
 
 ## 🧯 Troubleshooting
 
+<details>
+<summary>When something goes wrong</summary>
+
 - **Panel missing?** Make sure you're on a `/playlist` page. Reload as a last resort.
 - **"Cannot sort: drag handles are hidden"** → set the playlist's *Sort by* to **Manual**.
 - **"Sort failed: move did not apply"** → YouTube is throttling or changed its layout; wait a
@@ -116,7 +96,12 @@ playlists, using *your* login. Full policy: [PRIVACY.md](PRIVACY.md).
 - Anything unexpected? Grab the log with **Copy Log** and
   [open an issue](https://github.com/LunarWerxs/YTSort/issues).
 
+</details>
+
 ## ❓ FAQ
+
+<details>
+<summary>Questions and answers</summary>
 
 - **Is YTSort free?** Yes. YTSort is free and open source under the GPL-2.0-only license. All
   three install options, the bookmarklet, the Greasy Fork userscript, and the Chrome Web Store
@@ -153,6 +138,8 @@ playlists, using *your* login. Full policy: [PRIVACY.md](PRIVACY.md).
   reordering playlists you don't own, and the playlist's "Sort by" must be set to Manual before
   YTSort can move anything.
 
+</details>
+
 ## 🙌 Credits
 
 Built by **[LunarWerx](https://lunarwerx.com)** · [github.com/LunarWerxs](https://github.com/LunarWerxs)
@@ -160,6 +147,18 @@ Built by **[LunarWerx](https://lunarwerx.com)** · [github.com/LunarWerxs](https
 Made by [LunarWerx](https://lunarwerx.com), also behind [RepoYeti](https://repoyeti.com),
 [SageThumbs](https://sagethumbs.lunarwerx.com), and
 [QuickDictate](https://quickdictate.lunarwerx.com).
+
+## What YTSort is
+
+<details>
+<summary>The longer description</summary>
+
+YTSort is a browser userscript and Chrome extension that reorders any YouTube playlist you own by
+video duration, shortest or longest first, using YouTube's own playlist reorder API. It replaces
+manual drag-and-drop, sorts a full playlist in seconds, and then re-reads the order from YouTube's
+servers to confirm the sort actually applied. YTSort is made by [LunarWerx Studios](https://lunarwerx.com), an independent software studio.
+
+</details>
 
 ## 📄 License
 
