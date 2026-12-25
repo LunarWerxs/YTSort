@@ -924,19 +924,29 @@
       return this.fail(`❌ Sort failed: ${bad} of ${items.length} videos still out of place after ${MAX_PASSES} passes. ${this.moves} moves applied; run Sort again to finish.`);
     }
 
-    // Compute EVERY needed move up front, simulating sequential apply against a scratch
-    // copy of `items` (matching the server's proven batch semantics) so each action's
-    // predecessor is honest.
+    // Compute EVERY needed move up front. The longest run of videos already in the right relative
+    // order stays put (longest increasing subsequence), so only the rest are moved. Each moved video
+    // goes right after its target predecessor, which by then is settled, and the server applies the
+    // actions in order (the proven batch semantics). `target` is a reordering of `items`.
     computeMoveActions(items, target) {
-      const live = [...items];
+      const at = new Map(items.map((it, i) => [it.setVideoId, i]));
+      const pos = target.map((it) => at.get(it.setVideoId)); // current position, in target order
+      const tails = []; // tails[n] = target index ending the best increasing run of length n+1
+      const prev = [];
+      pos.forEach((p, j) => {
+        let lo = 0, hi = tails.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (pos[tails[mid]] < p) lo = mid + 1; else hi = mid; }
+        prev[j] = lo ? tails[lo - 1] : -1;
+        tails[lo] = j;
+      });
+      const stays = new Set();
+      for (let j = tails.length ? tails[tails.length - 1] : -1; j !== -1; j = prev[j]) stays.add(j);
       const actions = [];
       for (let j = 0; j < target.length; j++) {
-        if (live[j] && live[j].setVideoId === target[j].setVideoId) continue; // already in place
+        if (stays.has(j)) continue;
         const a = { action: 'ACTION_MOVE_VIDEO_AFTER', setVideoId: target[j].setVideoId };
         if (j > 0) a.movedSetVideoIdPredecessor = target[j - 1].setVideoId;
         actions.push(a);
-        const from = live.findIndex((it) => it.setVideoId === target[j].setVideoId);
-        if (from !== -1) { const [m] = live.splice(from, 1); live.splice(j, 0, m); }
       }
       return actions;
     }
