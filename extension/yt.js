@@ -48,6 +48,7 @@
   const USAGE_SESSION = Math.random().toString(36).slice(2) + Date.now().toString(36);
   const usage = (name, props) => {
     try {
+      if (navigator.doNotTrack === '1' || localStorage.getItem('argus_ignore') === '1') return;
       let id = localStorage.getItem('yts2:uid');
       const names = id ? [name] : ['app_install', name];
       if (!id) {
@@ -1415,12 +1416,18 @@
     content.appendChild(logEl);
     renderLog();
 
-    // "Made by LunarWerx" byline - always visible when the panel is open
+    // "Made by LunarWerx LLC" byline - always visible when the panel is open
     const brand = elt('div', { class: 'yts2-brand' },
       elt('span', { text: 'Made by ' }),
-      elt('a', { class: 'yts2-brand-link', href: 'https://lunarwerx.com/', target: '_blank', rel: 'noopener noreferrer', text: 'LunarWerx' }),
+      elt('a', { class: 'yts2-brand-link', href: 'https://lunarwerx.com/', target: '_blank', rel: 'noopener noreferrer', text: 'LunarWerx LLC' }),
       elt('span', { class: 'yts2-brand-sep', text: ' · ' }),
-      elt('a', { class: 'yts2-brand-link', href: 'https://github.com/LunarWerxs', target: '_blank', rel: 'noopener noreferrer', text: 'GitHub' }));
+      elt('a', { class: 'yts2-brand-link', href: 'https://github.com/LunarWerxs/YTSort', target: '_blank', rel: 'noopener noreferrer', text: 'GitHub' }),
+      elt('span', { class: 'yts2-brand-sep', text: ' · ' }),
+      elt('a', { class: 'yts2-brand-link', href: 'https://lunarwerx.com/discord', target: '_blank', rel: 'noopener noreferrer', text: 'Discord' }),
+      elt('span', { class: 'yts2-brand-sep', text: ' · ' }),
+      elt('a', { class: 'yts2-brand-link', href: 'https://github.com/LunarWerxs/YTSort/blob/main/PRIVACY.md', target: '_blank', rel: 'noopener noreferrer', text: 'Privacy' }),
+      elt('span', { class: 'yts2-brand-sep', text: ' · ' }),
+      elt('a', { class: 'yts2-brand-link', href: 'https://lunarwerx.com/terms', target: '_blank', rel: 'noopener noreferrer', text: 'Terms' }));
     content.appendChild(brand);
 
     details.appendChild(content);

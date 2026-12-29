@@ -142,7 +142,7 @@ playlists, using *your* login. Full policy: [PRIVACY.md](PRIVACY.md).
 
 ## 🙌 Credits
 
-Built by **[LunarWerx](https://lunarwerx.com)** · [github.com/LunarWerxs](https://github.com/LunarWerxs)
+Built by **[LunarWerx LLC](https://lunarwerx.com)** · [GitHub](https://github.com/LunarWerxs/YTSort) · [Discord](https://lunarwerx.com/discord) · [Privacy](PRIVACY.md) · [Terms](https://lunarwerx.com/terms)
 
 Made by [LunarWerx](https://lunarwerx.com), also behind [RepoYeti](https://repoyeti.com),
 [SageThumbs](https://sagethumbs.lunarwerx.com), and
