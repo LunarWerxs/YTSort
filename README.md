@@ -47,7 +47,7 @@ button to your bookmarks bar, then click it on any playlist you own.
 
 **[Install from the Chrome Web Store »](https://chromewebstore.google.com/detail/sort-youtube-playlist-by/aibpphcngilopehffbmfjmiakmhfpgec)** - one click, auto-updates, and it declares zero permissions.
 
-Prefer to load it yourself? Download `ytsort2-chrome-extension-v5.3.2.zip` from the
+Prefer to load it yourself? Download `ytsort2-chrome-extension-v5.3.3.zip` from the
 [latest release](https://github.com/LunarWerxs/YTSort/releases/latest) and unzip it, then go to
 `chrome://extensions` → turn on **Developer mode** → **Load unpacked** → select the unzipped folder.
 

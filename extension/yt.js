@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name              Sort YouTube Playlist by Duration
 // @namespace         https://github.com/L0garithmic/ytsort/
-// @version           5.3.2
+// @version           5.3.3
 // @description       Sort any playlist you own by video length (shortest or longest first) in seconds, via YouTube's own reorder API with a drag-and-drop fallback.
 // @author            LunarWerx
 // @license           GPL-2.0-only
@@ -23,7 +23,7 @@
  */
 (() => {
   'use strict';
-  const VERSION = '5.3.2';
+  const VERSION = '5.3.3';
 
   // Page-context handle. The InnerTube engine needs YouTube's OWN globals (ytcfg / ytInitialData),
   // which exist only on the real page window. The bookmarklet evals straight into the page, and
