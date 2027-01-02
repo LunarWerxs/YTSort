@@ -56,13 +56,13 @@
         localStorage.setItem('yts2:uid', id);
       }
       const base = { v: VERSION, surface: typeof GM_info !== 'undefined' ? 'userscript' : 'page' };
-      fetch('https://analytics.connectionsapi.com/ingest/batch', {
+      fetch('https://api.connectionsapi.com/v2/analytics/collect', {
         method: 'POST', mode: 'cors', credentials: 'omit', keepalive: true,
         headers: { 'content-type': 'text/plain;charset=UTF-8' },
         body: JSON.stringify({
-          ingestKey: 'ak_91fd0815afdd631034c16bc803c9491a6cf5', anonymousId: id, sessionId: USAGE_SESSION, url: USAGE_URL,
-          tracking: { version: 1, source: 'implied', purposes: { analytics: 'granted' } },
-          events: names.map((n) => ({ type: 'custom', name: n, url: USAGE_URL, props: { ...base, ...props } })),
+          key: 'wk_74b71ee63c8d4754b5cf43029fe4964a', visitorId: id, sessionId: USAGE_SESSION, url: USAGE_URL, path: '/app',
+          events: names.map((n) => ({ type: 'track', t: 'track', name: n, props: { ...base, ...props } })),
+          ts: Date.now(),
         }),
       }).catch(() => {});
     } catch (e) { /* counting never touches the page */ }
